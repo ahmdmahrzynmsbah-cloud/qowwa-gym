@@ -1,0 +1,6 @@
+{
+  "name": "قوّة — نظام إدارة الجيم",
+  "description": "منصة عربية متكاملة لإدارة الجيم والمشتركين والاشتراكات والمدفوعات والحضور والتقارير مع مساعد ذكي ولوحة بصرية ثلاثية الأبعاد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

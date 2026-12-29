@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F2F4ED" />
+    <title>قوّة — نظام إدارة الجيم</title>
+    <meta name="description" content="جيمك أقوى. إدارتك أذكى. منصة عربية متكاملة لإدارة المشتركين، الاشتراكات، المدفوعات، الحضور، والتجميد والتجديد." />
+    <meta property="og:title" content="قوّة — نظام إدارة الجيم" />
+    <meta property="og:description" content="منصة عربية لإدارة الأندية الرياضية والصالات بكل تفاصيلها المالية والتشغيلية." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('gym_theme');
+          var theme = stored === 'dark' || stored === 'light'
+            ? stored
+            : (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#080A05' : '#F2F4ED');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -26,7 +26,7 @@ import {
 import { BrandMark } from '../components/BrandMark.tsx';
 import { OnboardingStepper } from '../components/OnboardingStepper.tsx';
 import { useAuth } from '../contexts/AuthContext.tsx';
-import { authFetch } from '../lib/firebase.ts';
+import { authFetch, readApiJson } from '../lib/firebase.ts';
 import { formatPiastresToEgp } from '../domain/money.ts';
 import { SAAS_ORDER_LABELS, SAAS_PAYMENT_METHOD_LABELS } from '../domain/coverage.ts';
 import {
@@ -347,14 +347,28 @@ export function OnboardingPackagePage() {
     if (authLoading || !user) return;
     setLoading(true);
     Promise.all([
-      fetch('/api/public/packages').then((r) => r.json()),
-      authFetch('/api/onboarding/status').then((r) => r.json()),
+      fetch('/api/public/packages', { headers: { Accept: 'application/json' } }).then(async (r) => {
+        const data = await readApiJson<{ packages?: any[]; error?: string }>(
+          r,
+          'معرفناش نحمّل الباقات من السيرفر.',
+        );
+        if (!r.ok) throw new Error(data.error ?? 'معرفناش نحمّل الباقات.');
+        return data;
+      }),
+      authFetch('/api/onboarding/status').then(async (r) => {
+        const data = await readApiJson<OnboardingStatusPayload & { error?: string }>(
+          r,
+          'معرفناش نحمّل حالة حسابك.',
+        );
+        if (!r.ok) throw new Error(data.error ?? 'معرفناش نحمّل حالة حسابك.');
+        return data;
+      }),
     ])
       .then(([pkgData, stData]) => {
         setPackages(pkgData.packages ?? []);
         setStatusData(stData);
       })
-      .catch(() => setError('معرفناش نحمّل الباقات. جرّب تاني.'))
+      .catch((err: any) => setError(err?.message ?? 'معرفناش نحمّل الباقات. جرّب تاني.'))
       .finally(() => setLoading(false));
   }, [user, authLoading]);
 

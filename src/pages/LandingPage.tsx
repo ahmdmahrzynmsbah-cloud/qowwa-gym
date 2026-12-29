@@ -102,10 +102,64 @@ const FAQS = [
 
 type PreviewTab = 'overview' | 'members' | 'subscriptions';
 
+const OFFICIAL_PACKAGES_FALLBACK: SaasPackage[] = [
+  {
+    id: 'starter_monthly',
+    code: 'starter_monthly',
+    name: 'الباقة الشهرية',
+    description: 'مثالية لبداية منظمة لنادٍ أو فرع واحد',
+    features: [
+      'إدارة كاملة للمشتركين والاشتراكات',
+      'تسجيل الحضور والمدفوعات والإيصالات',
+      'تنبيهات الانتهاء والمستحقات',
+      'تصدير CSV و Excel آمن',
+    ],
+    days: 30,
+    priceCents: '30000',
+    currency: 'EGP',
+    featured: false,
+  },
+  {
+    id: 'growth_quarterly',
+    code: 'growth_quarterly',
+    name: 'باقة 3 شهور',
+    description: 'الأكثر طلبًا للأندية النشطة والباحثة عن توفير',
+    features: [
+      'كل مميزات الباقة الشهرية',
+      'تقارير مالية وحضور متقدمة',
+      'إدارة التجميد والخصومات والمرتجعات',
+      'صلاحيات الموظفين والفروع',
+      'أدوات الذكاء الاصطناعي والبحث الدلالي',
+    ],
+    days: 90,
+    priceCents: '80000',
+    currency: 'EGP',
+    featured: true,
+  },
+  {
+    id: 'annual_pro',
+    code: 'annual_pro',
+    name: 'الباقة السنوية',
+    description: 'أفضل قيمة سنوية لنادٍ متعدد الفروع',
+    features: [
+      'كل مميزات باقة 3 شهور',
+      'توفير أكثر من 22% سنويًا',
+      'دعم فني وتدريب للفريق',
+      'بوابة المشتركين الذاتية',
+      'سجل تدقيق مالي وتشغيلي شامل',
+    ],
+    days: 365,
+    priceCents: '280000',
+    currency: 'EGP',
+    featured: false,
+  },
+];
+
 export function LandingPage() {
   const { user, memberships } = useAuth();
   const [packages, setPackages] = useState<SaasPackage[]>([]);
   const [pkgsLoading, setPkgsLoading] = useState(true);
+  const [pkgsError, setPkgsError] = useState(false);
   const [previewTab, setPreviewTab] = useState<PreviewTab>('overview');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -115,12 +169,37 @@ export function LandingPage() {
   const previewPanelRef = useRef<HTMLDivElement>(null);
   const statPctRef = useRef<HTMLParagraphElement>(null);
 
+  const loadPackages = async (attempt = 0) => {
+    setPkgsLoading(true);
+    setPkgsError(false);
+    try {
+      const res = await fetch('/api/public/packages', {
+        headers: { Accept: 'application/json' },
+      });
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        throw new Error('packages_unavailable');
+      }
+      const data = await res.json();
+      const list = Array.isArray(data?.packages) ? data.packages : [];
+      if (list.length === 0) {
+        throw new Error('packages_empty');
+      }
+      setPackages(list);
+    } catch {
+      if (attempt < 1) {
+        window.setTimeout(() => void loadPackages(attempt + 1), 600);
+        return;
+      }
+      setPackages(OFFICIAL_PACKAGES_FALLBACK);
+      setPkgsError(true);
+    } finally {
+      setPkgsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetch('/api/public/packages')
-      .then((r) => r.json())
-      .then((d) => setPackages(d.packages ?? []))
-      .catch(() => setPackages([]))
-      .finally(() => setPkgsLoading(false));
+    void loadPackages();
   }, []);
 
   // Main GSAP hero, ambient float, scroll progress, magnetic buttons & ScrollTrigger reveals
@@ -272,27 +351,39 @@ export function LandingPage() {
     };
   }, []);
 
-  // Animate pricing cards once async DB packages resolve & refresh ScrollTrigger positions
+  // Animate pricing cards once packages resolve & refresh ScrollTrigger positions safely
   useEffect(() => {
     if (pkgsLoading || packages.length === 0) return;
     ensureGsapRegistered();
     ScrollTrigger.refresh();
     if (prefersReducedMotion()) return;
+    const pricingEl = pageRef.current?.querySelector('#pricing');
+    if (!pricingEl) return;
+    const rect = pricingEl.getBoundingClientRect();
+    const alreadyInView = rect.top < window.innerHeight * 1.1;
     const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="pricing-card"]', {
-        y: 34,
-        opacity: 0,
-        scale: 0.97,
-        duration: 0.7,
-        stagger: 0.12,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: '#pricing',
-          start: 'top 80%',
-          once: true,
+      gsap.fromTo(
+        '[data-gsap="pricing-card"]',
+        { y: 24, opacity: alreadyInView ? 0.35 : 0, scale: 0.98 },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: 0.55,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          ...(alreadyInView
+            ? {}
+            : {
+                scrollTrigger: {
+                  trigger: '#pricing',
+                  start: 'top 92%',
+                  once: true,
+                },
+              }),
         },
-      });
+      );
     }, pageRef);
     return () => ctx.revert();
   }, [pkgsLoading, packages.length]);
@@ -740,56 +831,71 @@ export function LandingPage() {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-              {packages.map((pkg) => (
-                <div
-                  key={pkg.id}
-                  data-gsap="pricing-card"
-                  className={`flex flex-col p-7 rounded-2xl border hover:-translate-y-1 transition-transform duration-300 ${
-                    pkg.featured
-                      ? 'bg-[var(--revenue-card)] text-white border-[var(--brand)]/40'
-                      : 'bg-[var(--paper)] text-[var(--text)] border-[var(--border)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-xl font-bold">{pkg.name}</h3>
-                    {pkg.featured && (
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--brand)] text-[var(--on-brand)]">
-                        الأكثر اختيارًا
-                      </span>
-                    )}
-                  </div>
-                  <p className={`mt-2 text-sm ${pkg.featured ? 'text-white/70' : 'text-[var(--muted)]'}`}>
-                    {pkg.description}
-                  </p>
-                  <div className="mt-6 pb-6 border-b border-current/10">
-                    <span className={`text-4xl font-bold tabular-nums ${pkg.featured ? 'text-[var(--brand)]' : ''}`}>
-                      {formatPiastresToEgp(pkg.priceCents, false)}
-                    </span>
-                    <span className={`mr-2 text-sm ${pkg.featured ? 'text-white/70' : 'text-[var(--muted)]'}`}>
-                      ج.م / {pkg.days} يوم
-                    </span>
-                  </div>
-                  <ul className="mt-6 space-y-3 text-sm flex-1">
-                    {pkg.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2.5">
-                        <Check className={`w-4 h-4 mt-0.5 shrink-0 ${pkg.featured ? 'text-[var(--brand)]' : 'text-[var(--chart-line)]'}`} />
-                        <span className={pkg.featured ? 'text-white/90' : ''}>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    to={`/signup?package=${encodeURIComponent(pkg.code)}`}
-                    className={`mt-8 w-full text-center py-3 rounded-lg text-sm font-semibold transition ${
+            <div className="space-y-6">
+              {pkgsError && (
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--muted)]">
+                  <span>دي الباقات الرسمية المتاحة حالياً (السيرفر غير متصل مؤقتاً).</span>
+                  <button
+                    type="button"
+                    onClick={() => void loadPackages()}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)] underline underline-offset-4 hover:opacity-80"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>إعادة المحاولة</span>
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+                {packages.map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    data-gsap="pricing-card"
+                    className={`flex flex-col p-7 rounded-2xl border hover:-translate-y-1 transition-transform duration-300 ${
                       pkg.featured
-                        ? 'bg-[var(--brand)] text-[var(--on-brand)] hover:brightness-95'
-                        : 'bg-[var(--ink)] text-white hover:bg-neutral-800'
+                        ? 'bg-[var(--revenue-card)] text-white border-[var(--brand)]/40'
+                        : 'bg-[var(--paper)] text-[var(--text)] border-[var(--border)]'
                     }`}
                   >
-                    ابدأ بالباقة دي
-                  </Link>
-                </div>
-              ))}
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-xl font-bold">{pkg.name}</h3>
+                      {pkg.featured && (
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--brand)] text-[var(--on-brand)]">
+                          الأكثر اختيارًا
+                        </span>
+                      )}
+                    </div>
+                    <p className={`mt-2 text-sm ${pkg.featured ? 'text-white/70' : 'text-[var(--muted)]'}`}>
+                      {pkg.description}
+                    </p>
+                    <div className="mt-6 pb-6 border-b border-current/10">
+                      <span className={`text-4xl font-bold tabular-nums ${pkg.featured ? 'text-[var(--brand)]' : ''}`}>
+                        {formatPiastresToEgp(pkg.priceCents, false)}
+                      </span>
+                      <span className={`mr-2 text-sm ${pkg.featured ? 'text-white/70' : 'text-[var(--muted)]'}`}>
+                        ج.م / {pkg.days} يوم
+                      </span>
+                    </div>
+                    <ul className="mt-6 space-y-3 text-sm flex-1">
+                      {pkg.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2.5">
+                          <Check className={`w-4 h-4 mt-0.5 shrink-0 ${pkg.featured ? 'text-[var(--brand)]' : 'text-[var(--chart-line)]'}`} />
+                          <span className={pkg.featured ? 'text-white/90' : ''}>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      to={`/signup?package=${encodeURIComponent(pkg.code)}`}
+                      className={`mt-8 w-full text-center py-3 rounded-lg text-sm font-semibold transition ${
+                        pkg.featured
+                          ? 'bg-[var(--brand)] text-[var(--on-brand)] hover:brightness-95'
+                          : 'bg-[var(--ink)] text-white hover:bg-neutral-800'
+                      }`}
+                    >
+                      ابدأ بالباقة دي
+                    </Link>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
